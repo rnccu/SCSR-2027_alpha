@@ -49,10 +49,11 @@ button:disabled{opacity:.6;cursor:default}:focus-visible{outline:2px solid var(-
     const d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(buf, 16, 12) }, key, new Uint8Array(buf, 28));
     return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   };
-  const show = (html) => { document.open(); document.write(html); document.close(); };
+  // 網頁裡另外載入的加密檔也用同一把金鑰解開
+  const show = (html, key) => { window.__open = async (u) => { const r = await fetch(u); if (!r.ok) throw Error(r.status); return JSON.parse(await open(key, await r.arrayBuffer())); }; document.open(); document.write(html); document.close(); };
   try {
     const key = await store('readonly', (s) => s.get('key'));
-    if (key) return show(await open(key, await file));
+    if (key) return show(await open(key, await file), key);
   } catch {}
   $('f').hidden = false; $('p').focus();
   $('f').addEventListener('submit', async (e) => {
@@ -60,7 +61,7 @@ button:disabled{opacity:.6;cursor:default}:focus-visible{outline:2px solid var(-
     let buf, key, html;
     try { buf = await file; } catch { $('msg').textContent = '下載失敗，請重新整理再試。'; }
     if (buf) try { key = await derive($('p').value.toLowerCase().replace(/[^a-z0-9]/g, ''), new Uint8Array(buf, 0, 16)); html = await open(key, buf); } catch { $('msg').textContent = '密碼不對，請再試一次。'; }
-    if (html) { await store('readwrite', (s) => s.put(key, 'key')).catch(() => {}); return show(html); }
+    if (html) { await store('readwrite', (s) => s.put(key, 'key')).catch(() => {}); return show(html, key); }
     $('b').disabled = false; $('b').textContent = '打開'; $('p').select();
   });
 })();
